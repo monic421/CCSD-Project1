@@ -1,0 +1,46 @@
+name: CI/CD Diet Analysis Pipeline
+
+on:
+   push:
+      branches: [ "main" ]
+   workflow_dispatch:
+
+jobs:
+   build-test-push:
+      runs-on: Ubuntu-latest
+
+      steps:
+         - name: Checkout repo
+           uses: actions.checkout@v4
+
+         - name: Set up Python
+           uses: actions/setup-python@v5
+           with:
+              python-version: "3.9"
+
+         - name: Install Python dependencies
+           run: |
+              python -m pip install --upgrade pip
+              pip install pandas matplotlib seaborn
+
+         - name: Run basic Python check
+           run: |
+              python -c "import pandas, matplotlib, seaborn; print('Deps OK')"
+
+         - name: Build Docker image
+           run: |
+              docker build -t diet-analysis:latest .
+
+         - name: Docker Hub login
+           run: |
+              echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+
+         - name: Tag and push to Docker Hub
+           run: |
+              docker tag diet-analysis:latest ${{ secrets.DOCKERHUB_USERNAME }}/diet-analysis:latest
+              docker push ${{ secrets.DOCKERHUB_USERNAME }}/diet-analysis:latest
+
+         - name: Simulated deployment (run container)
+           run: |
+              docker run --rm ${{ secrets.DOCKERHUB_USERNAME }}/diet-analysis:latest
+              echo "Simulated deployment completed."
